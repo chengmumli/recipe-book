@@ -1,8 +1,9 @@
 'use strict';
 /* สูตรของหม่ำ — เว็บแอปจดสูตรอาหาร เก็บข้อมูลในเครื่อง (IndexedDB) */
 
-const VERSION = '1.2.1'; // ต้องตรงกับ sw.js และ ?v= ใน index.html
+const VERSION = '1.3.0'; // ต้องตรงกับ sw.js และ ?v= ใน index.html
 const WHATS_NEW = {
+  '1.3.0': 'มีปุ่ม “สำรองข้อมูล” ชัดๆ ที่หน้าแรก และเตือนเมื่อไม่ได้สำรองเกิน 7 วัน',
   '1.2.1': 'แก้การคิดอัตราส่วนกาแฟต่อน้ำ ให้คิดเฉพาะตอนกรอกกาแฟเป็นกรัม (ไม่คิดจากจำนวนช็อต)',
   '1.2.0': 'มีแถบเมนูด้านล่าง แยกหน้า อาหาร กับ เครื่องดื่ม',
   '1.1.0': 'เพิ่มช่องจดสูตรเครื่องดื่ม: วิธีชง ร้อน/เย็น ปริมาณกาแฟ น้ำ อัตราส่วน อุณหภูมิ เวลาชง',
@@ -231,7 +232,8 @@ function renderList() {
   const showTip = isIOS && !standalone && !localStorage.getItem('hideInstallTip');
   app().innerHTML = `<div class="view">
     <header class="top"><h1>${state.section === 'drink' ? 'เครื่องดื่ม' : 'อาหาร'}</h1>
-      <button class="icon-btn" data-act="backup" aria-label="สำรองหรือนำเข้าข้อมูล">${I.backup}</button></header>
+      <button class="backup-btn" data-act="backup">${I.backup}<span>สำรองข้อมูล</span></button></header>
+    ${backupReminderHTML()}
     ${showTip ? `<div class="tip-card"><div>เพิ่มแอปลงหน้าจอโฮม: กดปุ่ม <b>แชร์</b> ใน Safari แล้วเลือก <b>“เพิ่มไปยังหน้าจอโฮม”</b></div><button class="x-btn" data-act="hideTip" aria-label="ปิด">${I.x}</button></div>` : ''}
     <div class="searchwrap"><label class="search">${I.search}
       <input id="q" type="search" enterkeyhint="search" placeholder="${state.section === 'drink' ? 'ค้นหาเครื่องดื่มหรือวิธีชง' : 'ค้นหาเมนูหรือวัตถุดิบ'}" value="${esc(state.q)}" autocomplete="off">
@@ -251,6 +253,17 @@ function renderList() {
     $('[data-act="clearQ"]').hidden = !state.q;
   });
   q.addEventListener('keydown', (e) => { if (e.key === 'Enter') q.blur(); });
+}
+
+function backupReminderHTML() {
+  if (!recipes.length) return '';
+  const last = +localStorage.getItem('lastBackup') || 0;
+  const snooze = +localStorage.getItem('backupSnooze') || 0;
+  const day = 86400000;
+  if (Date.now() - last < 7 * day || Date.now() < snooze) return '';
+  const msg = last ? `ไม่ได้สำรองข้อมูลมา ${Math.floor((Date.now() - last) / day)} วันแล้ว` : 'ยังไม่เคยสำรองข้อมูลเลย';
+  return `<div class="remind"><div><b>${msg}</b><br>สำรองไว้กันข้อมูลหาย ถ้ามือถือหายหรือเผลอลบแอป</div>
+    <div class="remind-row"><button class="remind-later" data-act="snoozeBackup">ไว้ทีหลัง</button><button class="remind-go" data-act="exportZip">สำรองเลย</button></div></div>`;
 }
 
 /* ---------------- หน้าดูสูตร ---------------- */
@@ -493,9 +506,9 @@ function confirmSheet(msg, okLabel = 'ตกลง', danger = false) {
 function openBackup() {
   const last = localStorage.getItem('lastBackup');
   openOverlay(`<div class="dim" data-act="close"></div><div class="bottom-sheet">
-    <h2>สำรอง / นำเข้าข้อมูล</h2>
+    <h2>สำรองข้อมูล</h2>
     <div class="info">ตอนนี้มี ${recipes.length} เมนู · สำรองล่าสุด: ${last ? fmtDate(+last) : 'ยังไม่เคย'}</div>
-    <button class="sheet-btn primary" data-act="exportZip">${I.zip}<span>สำรองทั้งหมดพร้อมรูป (.zip)<small>เก็บไว้ในแอปไฟล์ หรือส่งเข้า LINE ตัวเอง</small></span></button>
+    <button class="sheet-btn primary" data-act="exportZip">${I.zip}<span>สำรองข้อมูลทั้งหมด (พร้อมรูป)<small>ได้ไฟล์ .zip เลือก “บันทึกไปยังไฟล์” หรือส่งเข้า LINE ตัวเอง</small></span></button>
     <button class="sheet-btn" data-act="exportJson">${I.doc}<span>สำรองเป็นไฟล์เดียว (.json)<small>รวมรูปไว้ในไฟล์ ใช้แทน .zip ได้</small></span></button>
     <button class="sheet-btn" data-act="import">${I.upload}<span>นำเข้าจากไฟล์สำรอง<small>เลือกไฟล์ .zip หรือ .json เมนูที่มีอยู่แล้วจะไม่ซ้ำ</small></span></button>
     <div class="warn">ข้อมูลเก็บอยู่ในเครื่องนี้เท่านั้น ถ้าลบไอคอนแอปออกจากหน้าจอโฮม ข้อมูลจะหายหมด ควรสำรองไว้เป็นระยะ และสำรองก่อนลบไอคอนทุกครั้ง</div>
@@ -607,7 +620,7 @@ async function doExport(asZip) {
   try {
     const blob = await buildExport(asZip);
     const ok = await saveFile(blob, `recipes-backup-${stamp()}.${asZip ? 'zip' : 'json'}`);
-    if (ok) { localStorage.setItem('lastBackup', String(Date.now())); closeOverlay(); toast('สำรองข้อมูลแล้ว'); }
+    if (ok) { localStorage.setItem('lastBackup', String(Date.now())); closeOverlay(); $('.remind')?.remove(); toast('สำรองข้อมูลแล้ว'); }
   } catch (e) { toast('สำรองไม่สำเร็จ: ' + (e.message || e)); }
 }
 async function doImport() {
@@ -676,6 +689,7 @@ document.addEventListener('click', async (e) => {
     case 'edit': go('#/edit/' + el.dataset.id); break;
     case 'backup': openBackup(); break;
     case 'close': closeOverlay(); break;
+    case 'snoozeBackup': localStorage.setItem('backupSnooze', String(Date.now() + 3 * 86400000)); el.closest('.remind').remove(); break;
     case 'hideTip': localStorage.setItem('hideInstallTip', '1'); el.closest('.tip-card').remove(); break;
     case 'clearQ': e.preventDefault(); state.q = ''; renderList(); break;
     case 'cat': state.cat = el.dataset.v; $$('.chip').forEach((c) => c.classList.toggle('on', c === el)); $('#list').innerHTML = listItemsHTML(); break;

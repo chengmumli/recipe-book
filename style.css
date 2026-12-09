@@ -168,3 +168,11 @@ svg{flex:none}
 .tabbar{position:absolute;left:0;right:0;bottom:0;display:flex;background:rgba(251,247,241,.97);border-top:1px solid var(--line-soft);padding:6px 12px calc(var(--safe-b) + 6px)}
 .tb{flex:1;height:58px;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--faint);font-size:13px;font-weight:600}
 .tb.on{color:var(--accent)}
+
+/* ปุ่มสำรองข้อมูล + แถบเตือน */
+.backup-btn{height:44px;padding:0 14px 0 12px;border-radius:22px;border:1px solid var(--line);background:#fff;display:flex;align-items:center;gap:6px;font-size:15px;font-weight:600;color:var(--ink);flex:none}
+.remind{margin:0 20px 10px;padding:12px 14px;border-radius:14px;background:var(--accent-soft);color:#6B2A0A;font-size:14px;line-height:1.6;display:flex;flex-direction:column;gap:10px}
+.remind-row{display:flex;gap:8px;justify-content:flex-end}
+.remind-row button{height:40px;padding:0 16px;border-radius:20px;font-size:15px;font-weight:600}
+.remind-later{border:0;background:transparent;color:#6B2A0A}
+.remind-go{border:0;background:var(--accent);color:#fff}
