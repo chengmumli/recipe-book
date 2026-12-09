@@ -1,8 +1,9 @@
 'use strict';
 /* สูตรของหม่ำ — เว็บแอปจดสูตรอาหาร เก็บข้อมูลในเครื่อง (IndexedDB) */
 
-const VERSION = '1.2.0'; // ต้องตรงกับ sw.js และ ?v= ใน index.html
+const VERSION = '1.2.1'; // ต้องตรงกับ sw.js และ ?v= ใน index.html
 const WHATS_NEW = {
+  '1.2.1': 'แก้การคิดอัตราส่วนกาแฟต่อน้ำ ให้คิดเฉพาะตอนกรอกกาแฟเป็นกรัม (ไม่คิดจากจำนวนช็อต)',
   '1.2.0': 'มีแถบเมนูด้านล่าง แยกหน้า อาหาร กับ เครื่องดื่ม',
   '1.1.0': 'เพิ่มช่องจดสูตรเครื่องดื่ม: วิธีชง ร้อน/เย็น ปริมาณกาแฟ น้ำ อัตราส่วน อุณหภูมิ เวลาชง',
   '1.0.0': 'เวอร์ชันแรก: จดสูตร ใส่รูป วัตถุดิบ ขั้นตอน ค้นหา และสำรองข้อมูล'
@@ -28,8 +29,15 @@ function cleanDrink(dr) {
   return Object.keys(o).length ? o : null;
 }
 function ratioText(dr) {
-  const n = (v) => { const m = String(v || '').replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? parseFloat(m[0]) : 0; };
-  const a = n(dr.dose), b = n(dr.water);
+  // คิดเฉพาะเมื่อกาแฟเป็นกรัม และน้ำเป็น มล./กรัม/ออนซ์ (ไม่คิดจากจำนวนช็อต)
+  const amount = (v, units) => {
+    const m = String(v || '').replace(/,/g, '').match(new RegExp('(\\d+(?:\\.\\d+)?)\\s*(' + units + ')', 'i'));
+    if (!m) return 0;
+    const x = parseFloat(m[1]);
+    return /ออนซ์|oz/i.test(m[2]) ? x * 29.57 : x;
+  };
+  const a = amount(dr.dose, 'กรัม|ก\\.|g');
+  const b = amount(dr.water, 'มล\\.?|ml|กรัม|ก\\.|g|ออนซ์|oz');
   if (!a || !b) return '';
   return '1:' + (Math.round((b / a) * 10) / 10).toString();
 }
