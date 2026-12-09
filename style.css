@@ -41,7 +41,7 @@ svg{flex:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;height:40px;padding:0 16px;border-radius:20px;border:1px solid var(--line);background:#fff;font-size:15px}
 .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
-.list{padding:4px 20px calc(var(--safe-b) + 110px);display:flex;flex-direction:column;gap:12px}
+.list{padding:4px 20px calc(var(--safe-b) + 160px);display:flex;flex-direction:column;gap:12px}
 .card{display:flex;gap:14px;padding:10px;background:#fff;border-radius:18px;border:1px solid var(--line-soft);align-items:center;text-align:left;width:100%}
 .card:active{background:#FFF8F1}
 .thumb{width:84px;height:84px;border-radius:14px;flex:none;object-fit:cover;display:flex;align-items:center;justify-content:center;color:#fff;font-family:Prompt,sans-serif;font-size:30px}
@@ -50,7 +50,7 @@ svg{flex:none}
 .card-meta{font-size:14px;color:var(--muted)}
 .card-cat{font-size:13px;color:var(--accent);font-weight:600}
 .empty{text-align:center;color:var(--muted);padding:48px 16px;font-size:16px;line-height:1.7}
-.fab{position:absolute;left:20px;right:20px;bottom:calc(var(--safe-b) + 20px);height:56px;border-radius:28px;border:0;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;gap:8px;font-family:Prompt,sans-serif;font-size:18px;font-weight:500;box-shadow:0 6px 18px rgba(60,30,10,.2)}
+.fab{position:absolute;left:20px;right:20px;bottom:calc(var(--safe-b) + 78px);height:56px;border-radius:28px;border:0;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;gap:8px;font-family:Prompt,sans-serif;font-size:18px;font-weight:500;box-shadow:0 6px 18px rgba(60,30,10,.2)}
 .fab:active{transform:scale(.98)}
 .tip-card{margin:0 20px 10px;padding:12px 14px;border-radius:14px;background:var(--accent-soft);color:#6B2A0A;font-size:14px;line-height:1.6;display:flex;gap:8px;align-items:flex-start}
 .tip-card div{flex:1}
@@ -148,7 +148,7 @@ svg{flex:none}
 .banner div{flex:1}
 .banner button{height:38px;padding:0 14px;border-radius:19px;border:0;background:var(--accent);color:#fff;font-weight:600;font-size:14px;flex:none}
 .banner .close{background:transparent;padding:0 6px}
-#toast{position:fixed;left:50%;bottom:calc(var(--safe-b) + 92px);transform:translateX(-50%);z-index:70;background:var(--ink);color:#fff;padding:10px 18px;border-radius:20px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:86vw;text-align:center}
+#toast{position:fixed;left:50%;bottom:calc(var(--safe-b) + 160px);transform:translateX(-50%);z-index:70;background:var(--ink);color:#fff;padding:10px 18px;border-radius:20px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:86vw;text-align:center}
 #toast.show{opacity:1}
 .hide-file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 
@@ -163,3 +163,8 @@ svg{flex:none}
 .brew-v{font-size:16px;font-weight:500;word-break:break-word}
 .brew-edit{background:#fff;border:1px solid var(--line-soft);border-radius:18px;padding:14px}
 .brew-edit .inp{height:46px}
+
+/* แถบเมนูด้านล่าง */
+.tabbar{position:absolute;left:0;right:0;bottom:0;display:flex;background:rgba(251,247,241,.97);border-top:1px solid var(--line-soft);padding:6px 12px calc(var(--safe-b) + 6px)}
+.tb{flex:1;height:58px;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--faint);font-size:13px;font-weight:600}
+.tb.on{color:var(--accent)}

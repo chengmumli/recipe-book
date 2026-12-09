@@ -1,5 +1,5 @@
 // สูตรของหม่ำ — service worker (ให้แอปเปิดได้ตอนไม่มีเน็ต)
-const VERSION = '1.1.0'; // ต้องตรงกับ app.js
+const VERSION = '1.2.0'; // ต้องตรงกับ app.js
 const CACHE = 'recipe-book-' + VERSION;
 const FONT_CACHE = 'recipe-book-fonts';
 const FILES = ['./', 'index.html', 'style.css?v=' + VERSION, 'app.js?v=' + VERSION, 'manifest.webmanifest',

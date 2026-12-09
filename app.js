@@ -1,8 +1,9 @@
 'use strict';
 /* สูตรของหม่ำ — เว็บแอปจดสูตรอาหาร เก็บข้อมูลในเครื่อง (IndexedDB) */
 
-const VERSION = '1.1.0'; // ต้องตรงกับ sw.js และ ?v= ใน index.html
+const VERSION = '1.2.0'; // ต้องตรงกับ sw.js และ ?v= ใน index.html
 const WHATS_NEW = {
+  '1.2.0': 'มีแถบเมนูด้านล่าง แยกหน้า อาหาร กับ เครื่องดื่ม',
   '1.1.0': 'เพิ่มช่องจดสูตรเครื่องดื่ม: วิธีชง ร้อน/เย็น ปริมาณกาแฟ น้ำ อัตราส่วน อุณหภูมิ เวลาชง',
   '1.0.0': 'เวอร์ชันแรก: จดสูตร ใส่รูป วัตถุดิบ ขั้นตอน ค้นหา และสำรองข้อมูล'
 };
@@ -17,6 +18,7 @@ const DRINK_FIELDS = [
   ['milk', 'นม', 'นมสด 120 มล.'], ['sweet', 'ความหวาน', 'ไซรัป 10 มล.'],
   ['ice', 'น้ำแข็ง', '1 แก้ว'], ['cup', 'ขนาดแก้ว', '16 ออนซ์']
 ];
+const isDrinkRecipe = (r) => isDrinkCat(r.cat) || hasDrink(r.drink);
 const isDrinkCat = (c) => /เครื่องดื่ม|กาแฟ|ชา|โกโก้|ชง/.test(c || '');
 const hasDrink = (dr) => !!dr && Object.keys(dr).some((k) => dr[k]);
 function cleanDrink(dr) {
@@ -46,6 +48,8 @@ const I = {
   image: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/></svg>',
   up: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>',
   down: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+  food: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18"/><path d="M4 12a8 8 0 0 0 16 0"/><path d="M9 8c0-1.5 1-1.5 1-3M14 8c0-1.5 1-1.5 1-3"/></svg>',
+  cup: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M9 3v2M12 3v2"/></svg>',
   plate: '<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.4" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M5 13h14"/></svg>',
   zip: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 19h16"/></svg>',
   upload: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M4 19h16"/></svg>',
@@ -144,7 +148,7 @@ function pickFile(accept) {
 
 /* ---------------- สถานะแอป ---------------- */
 let recipes = [];
-const state = { q: '', cat: 'ทั้งหมด', draft: null, draftKey: null, dirty: false, depth: 0 };
+const state = { section: localStorage.getItem('section') === 'drink' ? 'drink' : 'food', q: '', cat: 'ทั้งหมด', draft: null, draftKey: null, dirty: false, depth: 0 };
 
 async function loadAll() {
   recipes = await DB.all();
@@ -197,29 +201,40 @@ function cardHTML(r) {
     ${meta ? `<div class="card-meta">${esc(meta)}</div>` : ''}
     ${r.cat ? `<div class="card-cat">${esc(r.cat)}</div>` : ''}</div></button>`;
 }
+function sectionRecipes() {
+  const drink = state.section === 'drink';
+  return recipes.filter((r) => isDrinkRecipe(r) === drink);
+}
 function listItemsHTML() {
   const q = state.q.trim().toLowerCase();
-  const items = recipes.filter((r) => (state.cat === 'ทั้งหมด' || r.cat === state.cat) && matches(r, q));
-  if (!recipes.length) return `<div class="empty">ยังไม่มีเมนูเลย<br>กดปุ่ม “เพิ่มเมนูใหม่” ด้านล่างเพื่อจดเมนูแรก</div>`;
+  const items = sectionRecipes().filter((r) => (state.cat === 'ทั้งหมด' || r.cat === state.cat) && matches(r, q));
+  if (!sectionRecipes().length) return state.section === 'drink'
+    ? `<div class="empty">ยังไม่มีสูตรเครื่องดื่ม<br>กดปุ่ม “เพิ่มเครื่องดื่ม” เพื่อจดสูตรแรก</div>`
+    : `<div class="empty">ยังไม่มีเมนูอาหาร<br>กดปุ่ม “เพิ่มอาหาร” เพื่อจดเมนูแรก</div>`;
   if (!items.length) return `<div class="empty">ไม่พบเมนูที่ค้นหา</div>`;
   return items.map(cardHTML).join('');
 }
 function renderList() {
-  const usedCats = ['ทั้งหมด', ...categories().filter((c) => recipes.some((r) => r.cat === c))];
+  const mine = sectionRecipes();
+  const usedCats = ['ทั้งหมด', ...categories().filter((c) => mine.some((r) => r.cat === c))];
   if (!usedCats.includes(state.cat)) state.cat = 'ทั้งหมด';
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   const showTip = isIOS && !standalone && !localStorage.getItem('hideInstallTip');
   app().innerHTML = `<div class="view">
-    <header class="top"><h1>สูตรของหม่ำ</h1>
+    <header class="top"><h1>${state.section === 'drink' ? 'เครื่องดื่ม' : 'อาหาร'}</h1>
       <button class="icon-btn" data-act="backup" aria-label="สำรองหรือนำเข้าข้อมูล">${I.backup}</button></header>
     ${showTip ? `<div class="tip-card"><div>เพิ่มแอปลงหน้าจอโฮม: กดปุ่ม <b>แชร์</b> ใน Safari แล้วเลือก <b>“เพิ่มไปยังหน้าจอโฮม”</b></div><button class="x-btn" data-act="hideTip" aria-label="ปิด">${I.x}</button></div>` : ''}
     <div class="searchwrap"><label class="search">${I.search}
-      <input id="q" type="search" enterkeyhint="search" placeholder="ค้นหาเมนูหรือวัตถุดิบ" value="${esc(state.q)}" autocomplete="off">
+      <input id="q" type="search" enterkeyhint="search" placeholder="${state.section === 'drink' ? 'ค้นหาเครื่องดื่มหรือวิธีชง' : 'ค้นหาเมนูหรือวัตถุดิบ'}" value="${esc(state.q)}" autocomplete="off">
       <button class="clear" data-act="clearQ" aria-label="ล้างคำค้น" ${state.q ? '' : 'hidden'}>${I.x}</button></label></div>
     ${usedCats.length > 2 ? `<div class="chips">${usedCats.map((c) => `<button class="chip ${c === state.cat ? 'on' : ''}" data-act="cat" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}
     <div class="scroll"><div class="list" id="list">${listItemsHTML()}</div></div>
-    <button class="fab" data-act="new">${I.plus} เพิ่มเมนูใหม่</button>
+    <button class="fab" data-act="new">${I.plus} ${state.section === 'drink' ? 'เพิ่มเครื่องดื่ม' : 'เพิ่มอาหาร'}</button>
+    <nav class="tabbar">
+      <button class="tb ${state.section === 'food' ? 'on' : ''}" data-act="section" data-v="food">${I.food}<span>อาหาร</span></button>
+      <button class="tb ${state.section === 'drink' ? 'on' : ''}" data-act="section" data-v="drink">${I.cup}<span>เครื่องดื่ม</span></button>
+    </nav>
   </div>`;
   const q = $('#q');
   q.addEventListener('input', () => {
@@ -234,6 +249,7 @@ function renderList() {
 function renderDetail(id) {
   const r = recipes.find((x) => x.id === id);
   if (!r) { location.replace('#/'); return; }
+  state.section = isDrinkRecipe(r) ? 'drink' : 'food'; localStorage.setItem('section', state.section);
   const ings = r.ingredients || [];
   const steps = r.steps || [];
   const meta = [r.time, r.serves ? `สำหรับ ${r.serves}` : '', `จดไว้ ${fmtDate(r.created)}`].filter(Boolean).join(' · ');
@@ -302,7 +318,7 @@ async function renderEdit(id) {
       const r = recipes.find((x) => x.id === id);
       if (!r) { location.replace('#/'); return; }
       state.draft = cloneRecipe(r); state.dirty = false;
-    } else { state.draft = blankRecipe(); state.dirty = false; }
+    } else { state.draft = blankRecipe(); if (state.section === 'drink') state.draft.cat = 'เครื่องดื่ม'; state.dirty = false; }
     state.draftKey = key;
   }
   drawEdit();
@@ -641,6 +657,12 @@ document.addEventListener('click', async (e) => {
   const d = state.draft;
   switch (act) {
     case 'new': go('#/new'); break;
+    case 'section':
+      if (state.section !== el.dataset.v) {
+        state.section = el.dataset.v; state.cat = 'ทั้งหมด'; state.q = '';
+        localStorage.setItem('section', state.section); renderList();
+      }
+      break;
     case 'open': go('#/r/' + el.dataset.id); break;
     case 'back': goBack('#/'); break;
     case 'edit': go('#/edit/' + el.dataset.id); break;
