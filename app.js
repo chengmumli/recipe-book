@@ -1,11 +1,36 @@
 'use strict';
 /* สูตรของหม่ำ — เว็บแอปจดสูตรอาหาร เก็บข้อมูลในเครื่อง (IndexedDB) */
 
-const VERSION = '1.0.0'; // ต้องตรงกับ sw.js และ ?v= ใน index.html
+const VERSION = '1.1.0'; // ต้องตรงกับ sw.js และ ?v= ใน index.html
 const WHATS_NEW = {
+  '1.1.0': 'เพิ่มช่องจดสูตรเครื่องดื่ม: วิธีชง ร้อน/เย็น ปริมาณกาแฟ น้ำ อัตราส่วน อุณหภูมิ เวลาชง',
   '1.0.0': 'เวอร์ชันแรก: จดสูตร ใส่รูป วัตถุดิบ ขั้นตอน ค้นหา และสำรองข้อมูล'
 };
 const DEFAULT_CATS = ['ของคาว', 'ของหวาน', 'เครื่องดื่ม'];
+const DRINK_TEMPS = ['ร้อน', 'เย็น', 'ปั่น'];
+const DRINK_METHODS = ['ดริป', 'เอสเพรสโซ', 'ม็อคค่าพอท', 'เฟรนช์เพรส', 'โคลด์บรูว์', 'แอโรเพรส', 'ชงผง/ซอง', 'ชงชา'];
+// ช่องข้อมูลการชง: [key, ป้าย, ตัวอย่าง]
+const DRINK_FIELDS = [
+  ['dose', 'กาแฟ/ชา', '18 กรัม'], ['water', 'น้ำ', '250 มล.'],
+  ['waterTemp', 'อุณหภูมิน้ำ', '92°C'], ['brewTime', 'เวลาชง/สกัด', '3 นาที'],
+  ['grind', 'ระดับบด', 'กลาง-ละเอียด'], ['bean', 'เมล็ด/ยี่ห้อ', 'คั่วกลาง'],
+  ['milk', 'นม', 'นมสด 120 มล.'], ['sweet', 'ความหวาน', 'ไซรัป 10 มล.'],
+  ['ice', 'น้ำแข็ง', '1 แก้ว'], ['cup', 'ขนาดแก้ว', '16 ออนซ์']
+];
+const isDrinkCat = (c) => /เครื่องดื่ม|กาแฟ|ชา|โกโก้|ชง/.test(c || '');
+const hasDrink = (dr) => !!dr && Object.keys(dr).some((k) => dr[k]);
+function cleanDrink(dr) {
+  const o = {};
+  if (!dr) return null;
+  ['temp', 'method', ...DRINK_FIELDS.map((f) => f[0])].forEach((k) => { const v = String(dr[k] || '').trim(); if (v) o[k] = v; });
+  return Object.keys(o).length ? o : null;
+}
+function ratioText(dr) {
+  const n = (v) => { const m = String(v || '').replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? parseFloat(m[0]) : 0; };
+  const a = n(dr.dose), b = n(dr.water);
+  if (!a || !b) return '';
+  return '1:' + (Math.round((b / a) * 10) / 10).toString();
+}
 const TINTS = ['#D98A4E', '#9C6B45', '#C9A15A', '#D2783A', '#6E8B4E', '#B5654A', '#8E6A9E'];
 
 /* ---------------- ไอคอน ---------------- */
@@ -158,12 +183,12 @@ const app = () => $('#app');
 /* ---------------- หน้ารวมเมนู ---------------- */
 function matches(r, q) {
   if (!q) return true;
-  const hay = [r.name, r.cat, r.note, ...(r.ingredients || []).map((g) => g.name)].join(' ').toLowerCase();
+  const hay = [r.name, r.cat, r.note, r.drink?.method, r.drink?.temp, r.drink?.bean, ...(r.ingredients || []).map((g) => g.name)].join(' ').toLowerCase();
   return q.split(/\s+/).every((w) => hay.includes(w));
 }
 function cardHTML(r) {
   const n = (r.ingredients || []).length;
-  const meta = [r.time, n ? `วัตถุดิบ ${n} อย่าง` : ''].filter(Boolean).join(' · ');
+  const meta = (r.drink ? [r.drink.method, r.drink.temp, r.time] : [r.time, n ? `วัตถุดิบ ${n} อย่าง` : '']).filter(Boolean).join(' · ');
   const thumb = r.photo
     ? `<img class="thumb" src="${blobUrl(r.photo)}" alt="">`
     : `<div class="thumb" style="background:${tintOf(r.id)}">${esc((r.name || '?').trim().charAt(0))}</div>`;
@@ -225,6 +250,7 @@ function renderDetail(id) {
         <h1>${esc(r.name)}</h1>
         <div class="meta">${esc(meta)}</div>
       </div>
+      ${drinkCardHTML(r.drink)}
       <div class="tabs">
         <button class="tab ${tab === 'ing' ? 'on' : ''}" data-act="tab" data-v="ing">วัตถุดิบ (${ings.length})</button>
         <button class="tab ${tab === 'steps' ? 'on' : ''}" data-act="tab" data-v="steps">วิธีทำ (${steps.length} ขั้น)</button>
@@ -246,14 +272,24 @@ function renderDetail(id) {
     </div></div></div>`;
 }
 
+function drinkCardHTML(dr) {
+  if (!hasDrink(dr)) return '';
+  const tags = [dr.temp, dr.method].filter(Boolean);
+  const ratio = ratioText(dr);
+  const rows = DRINK_FIELDS.filter(([k]) => dr[k]).map(([k, label]) => [label, dr[k]]);
+  if (ratio) rows.splice(Math.min(2, rows.length), 0, ['อัตราส่วน', ratio]);
+  return `<div class="brew"><div class="brew-head"><span class="display">สูตรชง</span>${tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+    ${rows.length ? `<div class="brew-grid">${rows.map(([l, v]) => `<div class="brew-cell"><div class="brew-l">${esc(l)}</div><div class="brew-v">${esc(v)}</div></div>`).join('')}</div>` : ''}</div>`;
+}
+
 /* ---------------- หน้าเพิ่ม/แก้เมนู ---------------- */
 function blankRecipe() {
   return { id: uid(), name: '', cat: '', time: '', serves: '', note: '', photo: null,
     ingredients: [{ name: '', qty: '' }, { name: '', qty: '' }, { name: '', qty: '' }],
-    steps: [{ text: '', tip: '', photo: null }], created: 0, updated: 0 };
+    steps: [{ text: '', tip: '', photo: null }], drink: {}, created: 0, updated: 0 };
 }
 function cloneRecipe(r) {
-  return { ...r, ingredients: (r.ingredients || []).map((g) => ({ ...g })), steps: (r.steps || []).map((s) => ({ ...s })) };
+  return { ...r, drink: { ...(r.drink || {}) }, ingredients: (r.ingredients || []).map((g) => ({ ...g })), steps: (r.steps || []).map((s) => ({ ...s })) };
 }
 async function renderEdit(id) {
   const key = id || 'new';
@@ -294,6 +330,7 @@ function drawEdit(focusSel) {
         <label class="field"><span>เวลาที่ใช้</span><input class="inp" id="f-time" placeholder="30 นาที" value="${esc(d.time)}"></label>
         <label class="field"><span>สำหรับกี่ที่</span><input class="inp" id="f-serves" placeholder="2 ที่" value="${esc(d.serves)}"></label>
       </div>
+      ${drinkEditHTML(d)}
       <div class="stack" style="gap:8px">
         <h2 class="sec-title">วัตถุดิบ</h2>
         ${d.ingredients.map((g, i) => `<div class="ing-row" data-i="${i}">
@@ -325,6 +362,22 @@ function drawEdit(focusSel) {
   $$('textarea').forEach(autoGrow);
   if (focusSel) { const el = $(focusSel); if (el) { el.focus(); el.scrollIntoView({ block: 'center' }); } }
 }
+function drinkEditHTML(d) {
+  d.drink = d.drink || {};
+  const dr = d.drink;
+  const show = isDrinkCat(d.cat) || hasDrink(dr) || d.showDrink;
+  if (!show) return `<button class="small-btn" style="align-self:flex-start" data-act="showDrink">+ ข้อมูลการชงเครื่องดื่ม</button>`;
+  const customMethod = dr.method && !DRINK_METHODS.includes(dr.method) ? dr.method : '';
+  const ratio = ratioText(dr);
+  return `<div class="brew-edit stack" style="gap:12px">
+    <h2 class="sec-title">สูตรชง</h2>
+    <div class="field"><span>เสิร์ฟแบบ</span><div class="chips wrap">${DRINK_TEMPS.map((t) => `<button class="chip ${dr.temp === t ? 'on' : ''}" data-act="pickDrink" data-k="temp" data-v="${t}">${t}</button>`).join('')}</div></div>
+    <div class="field"><span>วิธีชง</span><div class="chips wrap">${DRINK_METHODS.map((t) => `<button class="chip ${dr.method === t ? 'on' : ''}" data-act="pickDrink" data-k="method" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+      <input class="inp" id="f-d-method" placeholder="หรือพิมพ์วิธีชงเอง" value="${esc(customMethod)}"></div>
+    <div class="grid2">${DRINK_FIELDS.map(([k, label, ph]) => `<label class="field"><span>${label}</span><input class="inp" id="f-d-${k}" placeholder="${ph}" value="${esc(dr[k] || '')}"></label>`).join('')}</div>
+    <div class="info" id="ratio">${ratio ? `อัตราส่วนกาแฟต่อน้ำ ${ratio}` : 'ใส่ปริมาณกาแฟและน้ำ แอปจะคิดอัตราส่วนให้'}</div>
+  </div>`;
+}
 function autoGrow(t) { t.style.height = 'auto'; t.style.height = Math.max(80, t.scrollHeight + 2) + 'px'; }
 
 function syncDraft() {
@@ -334,6 +387,12 @@ function syncDraft() {
   d.time = $('#f-time').value;
   d.serves = $('#f-serves').value;
   d.note = $('#f-note').value;
+  if ($('#f-d-dose')) {
+    d.drink = d.drink || {};
+    DRINK_FIELDS.forEach(([k]) => { d.drink[k] = $('#f-d-' + k).value; });
+    const m = $('#f-d-method').value.trim();
+    if (m) d.drink.method = m; else if (d.drink.method && !DRINK_METHODS.includes(d.drink.method)) d.drink.method = '';
+  }
   const nc = $('#f-newcat').value.trim();
   if (nc) d.cat = nc;
   else if (d.cat && !categories().includes(d.cat)) d.cat = '';
@@ -376,6 +435,7 @@ async function saveRecipe() {
   const r = {
     id: d.id, name: d.name, cat: (d.cat || '').trim(), time: d.time.trim(), serves: d.serves.trim(), note: d.note.trim(),
     photo: d.photo || null,
+    drink: cleanDrink(d.drink),
     ingredients: d.ingredients.map((g) => ({ name: g.name.trim(), qty: g.qty.trim() })).filter((g) => g.name || g.qty),
     steps: d.steps.map((s) => ({ text: (s.text || '').trim(), tip: (s.tip || '').trim(), photo: s.photo || null })).filter((s) => s.text || s.photo || s.tip),
     created: d.created || now, updated: now
@@ -556,6 +616,7 @@ async function doImport() {
         id, name: String(x.name), cat: x.cat || '', time: x.time || '', serves: x.serves || '', note: x.note || '',
         photo: await toBlob(x.photo),
         ingredients: (x.ingredients || []).map((g) => ({ name: String(g.name || ''), qty: String(g.qty || '') })),
+        drink: cleanDrink(x.drink),
         steps: [], created: x.created || Date.now(), updated: x.updated || Date.now()
       };
       for (const s of x.steps || []) r.steps.push({ text: String(s.text || ''), tip: String(s.tip || ''), photo: await toBlob(s.photo) });
@@ -648,6 +709,13 @@ document.addEventListener('click', async (e) => {
       [d.steps[i], d.steps[j]] = [d.steps[j], d.steps[i]];
       drawEdit(); saveDraftSoon(); break;
     }
+    case 'showDrink': syncDraft(); d.showDrink = true; drawEdit('#f-d-dose'); saveDraftSoon(); break;
+    case 'pickDrink': {
+      syncDraft();
+      const k = el.dataset.k;
+      d.drink[k] = d.drink[k] === el.dataset.v ? '' : el.dataset.v;
+      drawEdit(); saveDraftSoon(); break;
+    }
     case 'addTip': syncDraft(); d.steps[i].showTip = true; drawEdit(`.step-card[data-i="${i}"] .tp`); saveDraftSoon(); break;
   }
 });
@@ -655,6 +723,11 @@ document.addEventListener('input', (e) => {
   if (!$('#form') || !e.target.closest('#form')) return;
   if (e.target.tagName === 'TEXTAREA') autoGrow(e.target);
   if (e.target.id === 'f-newcat' && e.target.value.trim()) $$('[data-act="pickCat"]').forEach((c) => c.classList.remove('on'));
+  if (e.target.id === 'f-d-method' && e.target.value.trim()) $$('[data-k="method"]').forEach((c) => c.classList.remove('on'));
+  if ((e.target.id === 'f-d-dose' || e.target.id === 'f-d-water') && $('#ratio')) {
+    const r = ratioText({ dose: $('#f-d-dose').value, water: $('#f-d-water').value });
+    $('#ratio').textContent = r ? `อัตราส่วนกาแฟต่อน้ำ ${r}` : 'ใส่ปริมาณกาแฟและน้ำ แอปจะคิดอัตราส่วนให้';
+  }
   saveDraftSoon();
 });
 document.addEventListener('keydown', (e) => {
